@@ -1,0 +1,12 @@
+# local/private files
+.env
+*.env
+auth.json
+*.session.json
+sessions/
+logs/
+request_dumps/
+live_handoff.md
+*.local.*
+.DS_Store
+__pycache__/

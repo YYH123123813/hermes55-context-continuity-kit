@@ -1,0 +1,15 @@
+model:
+  default: gpt-5.5
+  provider: your_provider
+  context_length: 272000
+
+compression:
+  enabled: true
+  threshold: 0.50
+  target_ratio: 0.20
+  protect_last_n: 20
+  rollover_enabled: true
+  rollover_threshold: 0.85
+  live_handoff_enabled: true
+  live_handoff_file: ""
+  live_handoff_max_age_hours: 24
