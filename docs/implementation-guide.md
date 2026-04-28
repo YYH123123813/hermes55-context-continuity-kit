@@ -36,11 +36,18 @@ For custom endpoints, also allow per-provider/per-model overrides.
 ## 3. Load compression + handoff settings
 
 ```python
+from pathlib import Path
+
+
+def as_bool(value):
+    return str(value).lower() in {"true", "1", "yes", "on"}
+
+
 compression_cfg = config.get("compression", {}) or {}
 
-rollover_enabled = str(compression_cfg.get("rollover_enabled", False)).lower() in {"true", "1", "yes"}
+rollover_enabled = as_bool(compression_cfg.get("rollover_enabled", False))
 rollover_threshold = float(compression_cfg.get("rollover_threshold", 0.85))
-live_handoff_enabled = str(compression_cfg.get("live_handoff_enabled", False)).lower() in {"true", "1", "yes"}
+live_handoff_enabled = as_bool(compression_cfg.get("live_handoff_enabled", False))
 live_handoff_file = compression_cfg.get("live_handoff_file") or "~/.hermes/live_handoff.md"
 live_handoff_max_age_seconds = int(float(compression_cfg.get("live_handoff_max_age_hours", 24)) * 3600)
 ```
@@ -74,9 +81,7 @@ def extract_live_handoff_snapshot(messages):
             chunks.append(content.strip())
         elif content.startswith("[Your active task list was preserved"):
             chunks.append(content.strip())
-    return "
-
-".join(chunks).strip()
+    return "\n\n".join(chunks).strip()
 ```
 
 Adapt the summary prefix to your own agent's compression format.
@@ -104,11 +109,9 @@ def write_live_handoff_snapshot(messages, *, approx_tokens=None, reason="compres
         "",
     ]
 
-    path = expanduser(live_handoff_file)
+    path = Path(live_handoff_file).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("
-".join(header) + payload.strip() + "
-", encoding="utf-8")
+    path.write_text("\n".join(header) + payload.strip() + "\n", encoding="utf-8")
 ```
 
 Call this after your compressor produces the compressed message list and after appending any preserved todo/task snapshot.
@@ -116,11 +119,14 @@ Call this after your compressor produces the compressed message list and after a
 ## 7. Load a bounded recent handoff
 
 ```python
+import time
+
+
 def load_live_handoff_snapshot():
     if not live_handoff_enabled:
         return None
 
-    path = expanduser(live_handoff_file)
+    path = Path(live_handoff_file).expanduser()
     if not path.exists() or not path.is_file():
         return None
 
@@ -133,9 +139,7 @@ def load_live_handoff_snapshot():
         return None
 
     if len(text) > 80_000:
-        text = text[:56_000] + "
-...[live handoff truncated]...
-" + text[-20_000:]
+        text = text[:56_000] + "\n...[live handoff truncated]...\n" + text[-20_000:]
     return text
 ```
 
@@ -151,13 +155,9 @@ def prepend_live_handoff_to_user_message(user_message, conversation_history=None
         return user_message
 
     return (
-        "[LIVE HANDOFF SNAPSHOT FROM LOCAL FILE — immediate cross-chat continuity]
-"
-        f"{handoff}
-
-"
-        "[CURRENT USER MESSAGE]
-"
+        "[LIVE HANDOFF SNAPSHOT FROM LOCAL FILE — immediate cross-chat continuity]\n"
+        f"{handoff}\n"
+        "[CURRENT USER MESSAGE]\n"
         f"{user_message}"
     )
 ```
